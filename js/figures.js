@@ -676,7 +676,9 @@
     }
 
     return {
-      svg: svg('-16 6 486 204',
+      /* 216 deep: the last line ("against the wall so the water has time to leave", y 205) stands 17 units above the foot, not on it
+         (tools/edge-names.mjs, 9 Dec 2026) */
+      svg: svg('-16 6 486 216',
         /* the blood vessel that takes the water away */
         '<rect x="34" y="30" width="376" height="24" rx="12" fill="#FAE0DC" stroke="#C0392B" stroke-width="1.8"/>' +
         '<text class="fs" x="222" y="46" text-anchor="middle" style="fill:#8A2A20">blood — the water is carried away</text>' +

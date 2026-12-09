@@ -395,6 +395,20 @@
     var view = frame ? seenOf(frame) : null;
     if (view && (bb.x < view.x - fs || bb.x + bb.width > view.x + view.w + fs ||
                  bb.y > view.y + view.h || bb.y + bb.height < view.y)) { gLabels.removeChild(t); return; }
+    /* a label the view's edge would cut, or crowd, moves inside it, .75 of a font (about 10 px) from the edge; its line still
+       ends on its feature ("gastric glands make gastric juice" ran 6 px past the stomach's window; tools/edge-names.mjs, 9 Dec 2026) */
+    if (view) {
+      var E = Math.max(fs * .75, 10 / ppu(frame)), mx = 0, my = 0;   /* 10 px on the screen at least (a phone's font is smaller) */
+      if (bb.x + bb.width > view.x + view.w - E) mx = view.x + view.w - E - (bb.x + bb.width);
+      if (bb.x + mx < view.x + E) mx = view.x + E - bb.x;
+      if (bb.y + bb.height > view.y + view.h - E) my = view.y + view.h - E - (bb.y + bb.height);
+      if (bb.y + my < view.y + E) my = view.y + E - bb.y;
+      if (mx || my) {
+        tx += mx; ty += my; t.setAttribute('x', f1(tx)); t.setAttribute('y', f1(ty));
+        Array.prototype.forEach.call(t.childNodes, function (ts) { if (ts.setAttribute) ts.setAttribute('x', f1(tx)); });
+        bb = t.getBBox();
+      }
+    }
     if (caption) return;
 
     /* Leave from the middle of the edge the feature lies beyond, not from a corner: a line
@@ -673,7 +687,9 @@
          lightbox — the ⤢ badge already says it opens. */
       var capw = 0;
       String(ins.cap || '').split('\n').forEach(function (l) { capw = Math.max(capw, l.length * fs * 0.88 * 0.52); });
-      var tight = !ins.link && (ppu(frame) < 1.6 || capw > frame.w * 0.95 || ins.nocap);
+      /* a photograph with names on it is enlarged too when it would stand under 180 px wide: at 1280 px the teeth's names lay on one
+         another and ran off their photographs, 131 px wide (tools/edge-names.mjs, 9 Dec 2026) */
+      var tight = !ins.link && (ppu(frame) < 1.6 || capw > frame.w * 0.95 || ins.nocap || ((ins.labels || []).length > 1 && ins.at[2] * ppu(frame) < 180));
       var x = ins.at[0], y = ins.at[1], w = ins.at[2] * (tight ? (ins.big == null ? 1.4 : ins.big) : 1), h = w * ins.h / ins.w;
       /* `bare` puts a cut-out over the drawing itself: no card, and under the animation */
       var g = el('g', { 'class':'inset' }, ins.bare ? gOver : gInsets);
