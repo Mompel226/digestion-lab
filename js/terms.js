@@ -362,6 +362,41 @@
     return false;
   }
 
+  /* A picture's caption is read on its own (Daniel, 9 Dec 2026, the Excretion Lab's "The medulla": "some of the figures
+     captions don't highlight the keywords ... it's the first time maybe a student looks ... make sure that you highlight
+     keywords in captions"): its words are marked afresh, each once in it, as the station's sentences mark them (a picture,
+     the ↓ to this station's key-word card, the ↗ to the station that teaches it, or the definition), and it uses up no mark
+     of the station's text; only the one arrow to each station (wentTo) is shared with it. A word inside a negative ("no
+     glomeruli") gets its definition or its ↓ only: a picture or a journey would show the very thing the caption says is
+     absent (the rule of 7 Sep 2026). Called by labs-shared/engine/widgets.js cap() and the lab's own captions; proof
+     tools/caption-terms.mjs in the Biology Hub folder. */
+  var captioning = false;
+  var NEGATED = /(?:^|[\s(—-])(?:no|not|non|never|without|neither|nor|lack|lacks|lacking|nothing)\s+(?:[a-z]+\s+){0,2}$/i;
+  function asCaption(fn) {
+    var was = [seen, KW_DONE, KW_OFF, UNDER, teaching];
+    if (seen) seen = Object.create(null);
+    KW_DONE = {}; KW_OFF = {}; UNDER = {}; teaching = true; captioning = true;
+    try { return fn(); } finally { seen = was[0]; KW_DONE = was[1]; KW_OFF = was[2]; UNDER = was[3]; teaching = was[4]; captioning = false; }
+  }
+  function caption(text) { return asCaption(function () { return mark(text); }); }
+  /* this lab writes its figures' and photographs' captions as HTML (bold, italics): their text is marked in place, node by
+     node, as ONE caption, so a word is still marked once in it; the kind tag, a syllabus badge and links are left alone */
+  function captionIn(el) {
+    if (!el) return;
+    asCaption(function () {
+      var tn = [], tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false), nd;
+      while ((nd = tw.nextNode())) tn.push(nd);
+      tn.forEach(function (node) {
+        if (!node.data.trim() || !node.parentNode || node.parentNode.closest('a, b.t, b.tc, .kindtag, .sup, .tip')) return;
+        var html = mark(node.data);
+        if (html.indexOf('<b class="t') < 0) return;
+        var sp = document.createElement('span');
+        sp.innerHTML = html;
+        node.parentNode.replaceChild(sp, node);
+      });
+    });
+  }
+
   function mark(text) {
     return underlineTags(underlineMarks(esc(text)).replace(RE, function (m, _g, at, whole) {
       var low = m.toLowerCase(), e = INFO[low];
@@ -370,6 +405,7 @@
       var before = String(whole).slice(0, at).replace(/<[^>]*>/g, '');
       var after = String(whole).slice(at + m.length).replace(/<[^>]*>/g, '');
       if (wrongSense(low, before, after)) return m;
+      var neg = captioning && NEGATED.test(before);   /* in a caption: its definition or its ↓ only (caption) */
       var cat = e[1], act = '', cls = '';
       var def = defined(low), mine = KW[low] || (def && KW[def.toLowerCase()]), card = !e[2] && mine;
       /* a word whose key-word card is in this station and has not led down to it yet: its first mention in What you
@@ -393,7 +429,7 @@
       var away = !mine && JUMP[low] && JUMP[low] !== here;
       /* the journey such a word used to take still counts as this station's one way there, so no other word takes it up */
       if (mine && wentTo && JUMP[low] && JUMP[low] !== here && GOES_THERE[low] && !(PEEK[low] && !under)) wentTo[JUMP[low]] = true;
-      if (PEEK[low] && !under) {     /* a picture an underline used to hide stays hidden */
+      if (PEEK[low] && !under && !neg) {     /* a picture an underline used to hide stays hidden */
         act = ' data-peek="' + PEEK[low][0] + '" data-note="' + esc(PEEK[low][1]) + '"' +
               (PEEK[low][2] ? ' data-credit="' + esc(PEEK[low][2]) + '"' : '') +
               ' tabindex="0" role="button"';
@@ -404,7 +440,7 @@
         if (seen) for (var w in KW_OFF) if (KW_OFF[w] === card) seen[w] = true;   /* its other words, as they were */
         act = ' data-kw="' + esc(card.toLowerCase()) + '" tabindex="0" role="button"';
         cls = ' is-kw';
-      } else if (away && GOES_THERE[low] && !(wentTo && wentTo[JUMP[low]])) {
+      } else if (!neg && away && GOES_THERE[low] && !(wentTo && wentTo[JUMP[low]])) {
         /* Only the FIRST word on a station that leads to a given organ carries the arrow. Two
            words sending a reader to the same page is one journey too many. */
         if (wentTo) wentTo[JUMP[low]] = true;
@@ -416,7 +452,7 @@
            common case and must not turn the page into a field of markers. */
         act = ' data-gloss="' + esc(defined(low)) + '" tabindex="0" role="button"';
         cls = ' is-gloss';
-      } else if (away && !(wentTo && wentTo[JUMP[low]])) {
+      } else if (!neg && away && !(wentTo && wentTo[JUMP[low]])) {
         /* no definition written for it, so the station that teaches it is the only answer */
         if (wentTo) wentTo[JUMP[low]] = true;
         act = ' data-jump="' + JUMP[low] + '" tabindex="0" role="button"';
@@ -447,7 +483,7 @@
   }
 
   global.Terms = {
-    setKnown:setKnown, isKnown:isKnown, forgetAll:forgetAll, knownCount:knownCount, mark:mark, legend:legend, CATS:CATS, setStation:setStation,
+    setKnown:setKnown, isKnown:isKnown, forgetAll:forgetAll, knownCount:knownCount, mark:mark, caption:caption, captionIn:captionIn, legend:legend, CATS:CATS, setStation:setStation,
                    setQuiet:setQuiet, teach:teach, PEEK:PEEK, JUMP:JUMP };
 })(window);
 
